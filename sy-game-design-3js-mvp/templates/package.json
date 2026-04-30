@@ -1,0 +1,21 @@
+{
+  "name": "threejs-mvp-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "node build.js",
+    "start": "node server.js",
+    "dev": "node build.js && node server.js",
+    "test:visual": "node build.js && node test_screenshot.js",
+    "test:selftest": "node build.js && cross-env MODE=ui AUTORUN=1 node test_screenshot.js"
+  },
+  "dependencies": {
+    "three": "^0.160.0",
+    "gsap": "^3.12.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "puppeteer": "^24.0.0"
+  }
+}

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo Avatar · Three.js 原型 MVP</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    window.addEventListener("error", function (e) {
+      const dbg = document.getElementById("debug");
+      if (dbg) dbg.textContent = "[onerror] " + (e.error?.message || e.message || e.type);
+      console.error("[onerror]", e.error || e);
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      const dbg = document.getElementById("debug");
+      if (dbg) dbg.textContent = "[unhandledrejection] " + (e.reason?.message || e.reason);
+      console.error("[unhandledrejection]", e.reason);
+    });
+  </script>
+</head>
+<body>
+  <div id="hybrid-layout">
+
+    <!-- 四角金花装饰 -->
+    <div class="corner-ornament tl">✦</div>
+    <div class="corner-ornament tr">✦</div>
+    <div class="corner-ornament bl">✧</div>
+    <div class="corner-ornament br">✧</div>
+
+    <!-- 3D 舞台,铺满全屏 -->
+    <div id="stage-3d">
+      <canvas id="gl-canvas"></canvas>
+    </div>
+
+    <!-- HUD 浮层 -->
+    <div id="hud-2d">
+
+      <!-- 顶部胶囊状态条(中轴对称,两端金花蕾)-->
+      <header class="hud-top">
+        <span class="pet-name">♡ <span id="home-pet-name">Avatar</span></span>
+        <span class="sep"></span>
+        <span id="home-level">Lv.0</span>
+        <span class="sep"></span>
+        <span id="home-intimacy" class="muted">❀ 0/50</span>
+        <div class="bar-wrap"><div class="bar"><div class="bar-fill" id="home-intimacy-bar"></div></div></div>
+        <span class="sep"></span>
+        <span id="home-state-label" class="state-chip">UNFAMILIAR</span>
+        <span class="sep"></span>
+        <button class="btn-pill" id="home-outfit-toggle">绒毛装 F</button>
+        <span id="home-outfit-label" class="muted" style="font-size: 12px;">未穿</span>
+      </header>
+
+      <!-- 底部主按钮 bar:图片即按钮(自带胶囊金边),底下 label -->
+      <footer class="hud-bottom">
+        <button class="img-btn" id="act-feed" title="喂食 (E)">
+          <img src="res/icons/pet_raising/btn_feed.png" alt="喂食"/>
+          <span class="label">喂食</span>
+        </button>
+        <button class="img-btn" id="act-dress" title="打扮 (D)">
+          <img src="res/icons/pet_raising/btn_dress.png" alt="打扮"/>
+          <span class="label">打扮</span>
+        </button>
+        <button class="img-btn" id="act-photo" title="拍照 (P)">
+          <img src="res/icons/pet_raising/btn_photo.png" alt="拍照"/>
+          <span class="label">拍照</span>
+        </button>
+        <button class="img-btn" id="act-album" title="相册 (A)">
+          <img src="res/icons/pet_raising/btn_album.png" alt="相册"/>
+          <span class="label">相册</span>
+        </button>
+        <button class="img-btn" id="act-catalog" title="图鉴 (C)">
+          <img src="res/icons/pet_raising/btn_catalog.png" alt="图鉴"/>
+          <span class="label">图鉴</span>
+        </button>
+      </footer>
+    </div>
+
+    <!-- 侧边玻璃面板(sub-mode 弹出)-->
+    <aside class="side-panel action-mode" data-action="feed" hidden>
+      <div class="panel-header">
+        <div class="panel-title">喂点什么</div>
+        <button class="btn-secondary" id="feed-back">← 返回</button>
+      </div>
+      <div class="panel-content">
+        <div class="muted" style="text-align:center;margin-bottom:12px;">点击舞台上 3D 道具喂给 Avatar</div>
+        <div class="muted" style="text-align:center;" id="feed-daily-label">今日 0/10</div>
+      </div>
+    </aside>
+
+    <aside class="side-panel action-mode" data-action="dress" hidden>
+      <div class="panel-header">
+        <div class="panel-title">装扮 Avatar</div>
+        <button class="btn-secondary" id="dress-back">← 返回</button>
+      </div>
+      <div class="panel-content">
+        <div class="muted" style="text-align:center;margin-bottom:12px;">点击舞台 3D 饰品装扮</div>
+        <div style="text-align:center;margin-top:16px;">
+          <button class="btn-secondary" id="dress-unequip-all">卸下全部</button>
+        </div>
+      </div>
+    </aside>
+
+    <aside class="side-panel action-mode" data-action="album" hidden>
+      <div class="panel-header">
+        <div class="panel-title">我们的相册</div>
+        <button class="btn-secondary" id="album-back">← 返回</button>
+      </div>
+      <div class="panel-content">
+        <div style="text-align:center;margin-bottom:12px;">
+          <button class="btn-main" id="album-take">★ 现在拍一张</button>
+        </div>
+        <div class="card-grid" id="album-grid"></div>
+        <div class="muted" style="text-align:center;margin-top:12px;" id="album-count">已拍 0 / 20</div>
+      </div>
+    </aside>
+
+    <aside class="side-panel action-mode" data-action="catalog" hidden>
+      <div class="panel-header">
+        <div class="panel-title">饰品图鉴</div>
+        <button class="btn-secondary" id="cat-back">← 返回</button>
+      </div>
+      <div class="panel-content">
+        <div class="card-grid" id="cat-grid"></div>
+        <div class="muted" style="text-align:center;margin-top:12px;" id="cat-count">已收集 0 / 5</div>
+      </div>
+    </aside>
+
+    <!-- 首次命名弹窗 -->
+    <div id="name-dialog" class="modal" hidden>
+      <div class="panel">
+        <h2 class="panel-title">给它起个名吧</h2>
+        <div style="text-align:center;margin:24px 0;">
+          <input type="text" id="name-input" value="Avatar" maxlength="8" />
+          <div class="muted" style="margin-top:8px;">最多 8 个字</div>
+        </div>
+        <div style="display:flex;gap:16px;justify-content:center;">
+          <button class="btn-main" id="name-confirm">确认</button>
+          <button class="btn-secondary" id="name-default">用默认</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 升级演出 -->
+    <div id="levelup-overlay" class="modal" hidden>
+      <div class="levelup-card">
+        <div class="levelup-spark">✦</div>
+        <div class="levelup-title" id="lvup-title">Lv.? 达成</div>
+        <div class="muted" style="margin:8px 0;">Avatar 和你更亲近了</div>
+        <div class="levelup-gift" id="lvup-gift">🎁</div>
+        <div id="lvup-decor" style="color: var(--c-text); font-size: 16px;">解锁:?</div>
+        <div style="display:flex;gap:16px;justify-content:center;margin-top:28px;">
+          <button class="btn-main" id="lvup-equip">现在就戴上</button>
+          <button class="btn-secondary" id="lvup-later">稍后</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="debug"></div>
+  <div id="toast-hint" class="toast"></div>
+
+  <script src="bundle.js"></script>
+</body>
+</html>
